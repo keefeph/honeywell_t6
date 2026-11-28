@@ -5,7 +5,7 @@
  * show_settings: true        # optional \u2013 installer parameter panel
  * range: [55, 85]            # optional \u2013 slider range (default: band \u00b18\u00b0)
  */
-const CARD_VERSION = "1.1.2";
+const CARD_VERSION = "1.2.0";
 
 const CATEGORY_ORDER = [
   "Equipment",
@@ -23,6 +23,7 @@ const css = `
   .head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
   .name { font-size: 1.1em; font-weight: 500; color: var(--primary-text-color); }
   .status { color: var(--secondary-text-color); margin-top: 2px; font-size: .95em; }
+  .cyc { color: var(--secondary-text-color); margin-top: 2px; font-size: .8em; }
   .now { text-align:right; }
   .now .t { font-size: 2.4em; font-weight: 300; line-height: 1; color: var(--primary-text-color); }
   .now .h { color: var(--secondary-text-color); font-size: .85em; margin-top: 4px; }
@@ -168,7 +169,7 @@ class T6HysteresisCard extends HTMLElement {
     r.innerHTML = `<style>${css}</style>
       <ha-card>
         <div class="head">
-          <div><div class="name"></div><div class="status"></div><span class="chip"></span></div>
+          <div><div class="name"></div><div class="status"></div><div class="cyc"></div><span class="chip"></span></div>
           <div class="now"><div class="t"></div><div class="h"></div></div>
         </div>
         <div class="schedbar"><span class="txt"></span><span class="btns"></span></div>
@@ -283,6 +284,13 @@ class T6HysteresisCard extends HTMLElement {
 
     r.querySelector(".name").textContent = this._config.name || a.friendly_name || "Thermostat";
     r.querySelector(".status").textContent = a.status || "";
+    const cyc = [];
+    if (a.last_run_minutes != null) cyc.push(`last run ${Math.round(a.last_run_minutes)} min`);
+    if (a.last_rest_minutes != null) cyc.push(`rest ${Math.round(a.last_rest_minutes)} min`);
+    if (a.cycles_today != null) cyc.push(`${a.cycles_today} cycle${a.cycles_today === 1 ? "" : "s"} today`);
+    const cycEl = r.querySelector(".cyc");
+    cycEl.textContent = cyc.length ? cyc.join(" \u00b7 ") : "";
+    cycEl.style.display = cyc.length ? "" : "none";
     const chip = r.querySelector(".chip");
     chip.textContent = (a.hvac_action || st.state).replace(/_/g, " ");
     chip.className = "chip " + (a.hvac_action || "");

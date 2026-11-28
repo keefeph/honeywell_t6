@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import CARD_URL, CONF_SOURCE, DOMAIN, SIGNAL_STATE
+from .cycles import CycleTracker
 from .schedule import ScheduleManager
 from .zwave import T6ZWaveBridge
 
@@ -30,6 +31,7 @@ PLATFORMS: list[Platform] = [
 class T6RuntimeData:
     bridge: T6ZWaveBridge
     schedule: ScheduleManager
+    cycles: CycleTracker
 
 
 type T6ConfigEntry = ConfigEntry[T6RuntimeData]
@@ -66,8 +68,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: T6ConfigEntry) -> bool:
         hass, entry.entry_id, hass.config.units.temperature_unit == UnitOfTemperature.CELSIUS
     )
     await schedule.async_load()
-    entry.runtime_data = T6RuntimeData(bridge=bridge, schedule=schedule)
+    cycles = CycleTracker(hass, entry.entry_id, entry.data[CONF_SOURCE])
+    await cycles.async_load()
+    entry.runtime_data = T6RuntimeData(bridge=bridge, schedule=schedule, cycles=cycles)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(cycles.async_start())
     _async_remove_fallback_device(hass, entry)
     # Parameter entities now exist; let the climate entity list them for the card.
     async_dispatcher_send(hass, SIGNAL_STATE.format(entry.entry_id) + "_ready")

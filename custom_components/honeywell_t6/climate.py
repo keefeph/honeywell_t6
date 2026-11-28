@@ -218,6 +218,11 @@ class T6HysteresisClimate(ClimateEntity, RestoreEntity):
             )
         )
         self.async_on_remove(self._sched.add_listener(self._on_schedule_changed))
+        self.async_on_remove(
+            self._entry.runtime_data.cycles.add_listener(
+                lambda switched: self.async_write_ha_state() if switched else None
+            )
+        )
         self.async_on_remove(self._cancel_sched_timer)
         self._sync_from_source()
         await self._async_apply_schedule()
@@ -528,6 +533,17 @@ class T6HysteresisClimate(ClimateEntity, RestoreEntity):
                 else None
             ),
             ATTR_SCHEDULE: self._sched.schedule,
+            **self._cycle_summary(),
+        }
+
+    def _cycle_summary(self) -> dict[str, Any]:
+        stats = self._entry.runtime_data.cycles.stats
+        def m(sec: float | None) -> float | None:
+            return None if sec is None else round(sec / 60, 1)
+        return {
+            "last_run_minutes": m(stats.last_run),
+            "last_rest_minutes": m(stats.last_rest),
+            "cycles_today": stats.cycles,
         }
 
     def _param_entities(self) -> list[str]:

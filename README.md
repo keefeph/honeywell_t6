@@ -7,6 +7,7 @@ A custom integration and dashboard card for the **Honeywell T6 Pro Z-Wave (TH632
   * **Cool:** the AC runs until the room reaches the **low** set point. Then it stays off until the room rises to the **high** set point.
 * **All 42 programmable (installer) parameters** of the T6 are exposed as `select` / `number` entities. Their values are read from and written to the thermostat over Z-Wave and update live.
 * **Time-of-day schedule.** Wake / Away / Home / Sleep-style periods, each with its own low–high band, separately for heating and cooling. Use the same program every day, weekdays + weekend, or each day separately. A manual change holds until the next period, or you can hold permanently.
+* **Run/rest cycle statistics.** Length of the last heating/cooling run and of the last rest, run time and cycles today, and average run and rest length. These are measured from the T6's real operating state and kept across restarts.
 * **Dashboard card** (`custom:t6-hysteresis-card`). It loads automatically and has a dual-handle band slider, ± buttons, a live hysteresis-loop diagram, mode and fan buttons, a schedule status line with Hold / Resume buttons, a schedule editor, and an *Installer parameters* panel grouped by category.
 
 ![card](docs/card.png)
@@ -16,7 +17,7 @@ A custom integration and dashboard card for the **Honeywell T6 Pro Z-Wave (TH632
 1. Copy `custom_components/honeywell_t6` into your HA `config/custom_components/`. With HACS, add `https://github.com/keefeph/honeywell_t6` as a custom repository of type *Integration* instead (the repository must be public for HACS).
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration → "Honeywell T6 Hysteresis"** and pick the T6's Z-Wave JS climate entity. It is a *helper*-type integration, so afterwards it is listed on the **Helpers** tab.
-4. Add the card file once under **Settings → Dashboards → ⋮ → Resources → Add resource**: URL `/honeywell_t6/t6-hysteresis-card.js?v=1.1.2`, type **JavaScript module**. After each update, bump the `?v=` number so browsers fetch the new card.
+4. Add the card file once under **Settings → Dashboards → ⋮ → Resources → Add resource**: URL `/honeywell_t6/t6-hysteresis-card.js?v=1.2.0`, type **JavaScript module**. After each update, bump the `?v=` number so browsers fetch the new card.
 5. Add the card to a dashboard:
 
 ```yaml
@@ -36,6 +37,9 @@ The new entities are attached to the existing T6 device page:
 | `select.<t6>_pNN_…`, `number.<t6>_pNN_…` | The 42 configuration parameters |
 | `button.<t6>_re_read_thermostat_settings` | Asks the T6 to report every parameter again |
 | `switch.<t6>_schedule` | Schedule on/off (handy for vacation automations) |
+| `sensor.<t6>_last_run_duration`, `sensor.<t6>_last_rest_duration` | Minutes the equipment last ran / last stayed off |
+| `sensor.<t6>_run_time_today`, `sensor.<t6>_cycles_today` | Daily totals, reset at midnight (long-term statistics) |
+| `sensor.<t6>_average_run_today`, `sensor.<t6>_average_rest_today` | Average run / rest length today |
 
 The original Z-Wave JS climate entity is left untouched. Don't control it from other automations at the same time.
 
@@ -76,6 +80,52 @@ Open **Schedule** on the card, choose which days share a program, pick *Heating 
 The status line shows what is happening, e.g. *Away until 17:00, then Home 67–70°* or *Hold until 17:00, then Home 67–70°*. The climate entity also exposes `schedule_period`, `schedule_next`, `hold` and `hold_until` for automations.
 
 Leave the thermostat's own program off (**P01 Schedule Type = No schedule on thermostat**). Otherwise the T6 changes its own set point at its period times, and Home Assistant moves it back within two minutes.
+
+## Run/rest cycle statistics
+
+"On" means the T6 reports that the furnace or AC is actually running (Z-Wave operating state *heating* / *cooling*), so these sensors measure real equipment run time. They count every start, including ones the T6 makes itself, not just the hysteresis decisions.
+
+| Sensor | Updates | Notes |
+|---|---|---|
+| Last run duration | when the equipment turns off | attributes `ended`, `mode` (heating/cooling) |
+| Last rest duration | when the equipment turns on | attribute `ended` |
+| Run time today | every minute | attributes `running`, `since`, `current_period_minutes`, `rest_time_today_minutes` |
+| Cycles today | at each start | starts today |
+| Average run / rest today | at each switch | averages of runs / rests that finished today |
+
+A run that spans midnight counts toward each day for its own part, and its full length is reported as the last run. The card shows a summary line under the status, e.g. *last run 16 min · rest 30 min · 6 cycles today*.
+
+**Chart each cycle.** One step per run and per rest, with the on/off timeline:
+
+```yaml
+type: history-graph
+hours_to_show: 24
+entities:
+  - entity: sensor.dining_room_t6_pro_z_last_run_duration
+    name: Run (min)
+  - entity: sensor.dining_room_t6_pro_z_last_rest_duration
+    name: Rest (min)
+  - entity: sensor.dining_room_t6_pro_z_hysteresis_phase
+    name: Phase
+```
+
+**Chart daily totals.** One bar per day:
+
+```yaml
+type: statistics-graph
+title: Furnace / AC per day
+chart_type: bar
+period: day
+days_to_show: 30
+stat_types: [change]
+entities:
+  - entity: sensor.dining_room_t6_pro_z_run_time_today
+    name: Run time (min)
+  - entity: sensor.dining_room_t6_pro_z_cycles_today
+    name: Cycles
+```
+
+The entity IDs above are examples. Check yours under **Developer tools → States**.
 
 ### Services
 

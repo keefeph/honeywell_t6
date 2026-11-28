@@ -65,6 +65,24 @@
           "resting": "Resting",
           "override": "Manual override"
         }
+      },
+      "last_run": {
+        "name": "Last run duration"
+      },
+      "last_rest": {
+        "name": "Last rest duration"
+      },
+      "run_time_today": {
+        "name": "Run time today"
+      },
+      "cycles_today": {
+        "name": "Cycles today"
+      },
+      "avg_run_today": {
+        "name": "Average run today"
+      },
+      "avg_rest_today": {
+        "name": "Average rest today"
       }
     },
     "button": {
